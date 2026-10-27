@@ -5,7 +5,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 VERSION="26.2.4"
 ARCHIVE_NAME="LibreOffice_${VERSION}_MacOS_aarch64.dmg"
-ARCHIVE_URL="https://download.documentfoundation.org/libreoffice/stable/${VERSION}/mac/aarch64/${ARCHIVE_NAME}"
+ARCHIVE_VERSION="${VERSION}.2"
+ARCHIVE_URL="https://downloadarchive.documentfoundation.org/libreoffice/old/${ARCHIVE_VERSION}/mac/aarch64/LibreOffice_${ARCHIVE_VERSION}_MacOS_aarch64.dmg"
 ARCHIVE_SHA256="64e0ad05564554eeee639d49b08b20908a38d4722ec95f1620d05c99bcbe9fb1"
 CACHE_DIR="${ROOT_DIR}/.cache/libreoffice"
 ARCHIVE_PATH="${CACHE_DIR}/${ARCHIVE_NAME}"
@@ -30,6 +31,9 @@ if [[ ! -f "${ARCHIVE_PATH}" ]]; then
     curl \
         --fail \
         --location \
+        --retry 5 \
+        --retry-all-errors \
+        --retry-delay 3 \
         --continue-at - \
         --output "${ARCHIVE_PATH}" \
         "${ARCHIVE_URL}"

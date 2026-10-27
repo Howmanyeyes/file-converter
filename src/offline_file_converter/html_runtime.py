@@ -9,7 +9,7 @@ import sys
 def find_html_renderer() -> Path:
     executable_directory = Path(sys.executable).resolve().parent
     candidates = (
-        executable_directory.parent / "Frameworks/html-renderer",
+        executable_directory.parent / "Resources/html-renderer",
         executable_directory / "html-renderer",
         Path(__file__).resolve().parents[2] / "vendor/html-renderer",
     )

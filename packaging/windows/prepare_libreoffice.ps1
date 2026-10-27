@@ -22,7 +22,9 @@ if ($Architecture -eq "arm64") {
     $ExpectedHash = "202f26cda071c5aa4996a5a28412fddceb3891dceb0366982c62650456c0730f"
 }
 
-$ArchiveUrl = "https://download.documentfoundation.org/libreoffice/stable/$LibreOfficeVersion/win/$ArchiveFolder/$ArchiveName"
+$ArchiveVersion = "$LibreOfficeVersion.2"
+$ArchivedFileName = $ArchiveName.Replace($LibreOfficeVersion, $ArchiveVersion)
+$ArchiveUrl = "https://downloadarchive.documentfoundation.org/libreoffice/old/$ArchiveVersion/win/$ArchiveFolder/$ArchivedFileName"
 $CacheDirectory = Join-Path $RootDirectory ".cache/libreoffice/windows-$Architecture"
 $ArchivePath = Join-Path $CacheDirectory $ArchiveName
 $ExtractionDirectory = Join-Path $RootDirectory "build/libreoffice-$Architecture-extracted"
@@ -30,7 +32,15 @@ $ExtractionDirectory = Join-Path $RootDirectory "build/libreoffice-$Architecture
 New-Item -ItemType Directory -Force -Path $CacheDirectory | Out-Null
 if (-not (Test-Path -LiteralPath $ArchivePath -PathType Leaf)) {
     Write-Host "Downloading LibreOffice $LibreOfficeVersion for Windows $Architecture..."
-    Invoke-WebRequest -Uri $ArchiveUrl -OutFile $ArchivePath
+    for ($Attempt = 1; $Attempt -le 5; $Attempt++) {
+        try {
+            Invoke-WebRequest -Uri $ArchiveUrl -OutFile $ArchivePath
+            break
+        } catch {
+            if ($Attempt -eq 5) { throw }
+            Start-Sleep -Seconds 3
+        }
+    }
 }
 
 $ActualHash = (Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()

@@ -80,7 +80,7 @@ fi
 rm -rf "${APP_PATH}"
 mv "${GENERATED_APP_PATH}" "${APP_PATH}"
 
-HTML_RUNTIME="${APP_PATH}/Contents/Frameworks/html-renderer"
+HTML_RUNTIME="${APP_PATH}/Contents/Resources/html-renderer"
 mkdir -p "$(dirname "${HTML_RUNTIME}")"
 ditto "${ROOT_DIR}/vendor/html-renderer" "${HTML_RUNTIME}"
 "${PYTHON}" "${ROOT_DIR}/packaging/macos/sign_browser.py" "${HTML_RUNTIME}"
