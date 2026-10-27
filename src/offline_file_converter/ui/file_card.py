@@ -47,6 +47,7 @@ from PySide6.QtWidgets import (
 )
 
 from offline_file_converter.models.selected_file import SelectedFile
+from offline_file_converter.conversion.html_to_pdf import convert_html_files_to_pdf
 from offline_file_converter.office_runtime import (
     convert_office_document_to_pdf,
 )
@@ -98,6 +99,12 @@ class PreviewWorker(QRunnable):
                 image = self._render_pdf_preview()
             elif self.detected_format in {"word", "powerpoint"}:
                 image = self._render_office_preview()
+            elif self.detected_format == "html":
+                with TemporaryDirectory(prefix="offline-file-converter-html-preview-") as directory:
+                    outputs = convert_html_files_to_pdf(
+                        (self.path,), Path(directory), lambda *_: None
+                    )
+                    image = self._render_pdf_preview(outputs[0])
             else:
                 image = QImage()
         except Exception:
@@ -288,6 +295,10 @@ class FileCard(QFrame):
         self._path_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._path_button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self._path_button.clicked.connect(lambda: reveal_in_file_manager(self.item.path))
+        if item.from_clipboard:
+            self._path_button.setToolTip(self._strings["clipboard_source"])
+            self._path_button.setEnabled(False)
+            self._path_button.setCursor(Qt.CursorShape.ArrowCursor)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 10)
@@ -435,7 +446,7 @@ class FileCard(QFrame):
         )
         self._path_button.setText(
             self._path_button.fontMetrics().elidedText(
-                str(self.item.path),
+                self._strings["clipboard_source"] if self.item.from_clipboard else str(self.item.path),
                 Qt.TextElideMode.ElideMiddle,
                 available_width,
             )

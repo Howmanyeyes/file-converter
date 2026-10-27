@@ -17,6 +17,7 @@ ENV/
 build/
 dist/
 vendor/libreoffice/
+vendor/html-renderer/
 .cache/libreoffice/
 .cache/nuitka/
 *.egg-info/

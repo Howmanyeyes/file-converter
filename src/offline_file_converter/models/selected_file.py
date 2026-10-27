@@ -11,3 +11,4 @@ class SelectedFile:
     order: int
     detected_format: FileFormat
     id: str = field(default_factory=lambda: uuid4().hex)
+    from_clipboard: bool = False

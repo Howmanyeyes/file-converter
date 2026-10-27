@@ -1,4 +1,6 @@
 from pathlib import Path
+from datetime import datetime
+from tempfile import TemporaryDirectory
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QTimer, Qt, QThreadPool, Signal
 from PySide6.QtGui import (
@@ -7,6 +9,8 @@ from PySide6.QtGui import (
     QDragLeaveEvent,
     QDragMoveEvent,
     QDropEvent,
+    QImage,
+    QKeySequence,
     QMouseEvent,
     QPaintEvent,
     QPainter,
@@ -38,6 +42,8 @@ BASE_SUPPORTED_SUFFIXES = {
     ".png",
     ".jpg",
     ".jpeg",
+    ".html",
+    ".htm",
 }
 OFFICE_SUPPORTED_SUFFIXES = {
     ".doc",
@@ -80,7 +86,13 @@ class FileDropArea(QFrame):
         office_support_enabled: bool = True,
     ) -> None:
         super().__init__()
-        self._strings = strings
+        self._strings = dict(strings)
+        shortcut = QKeySequence(QKeySequence.StandardKey.Paste).toString(
+            QKeySequence.SequenceFormat.NativeText
+        )
+        for key in ("drop_hint", "drop_hint_more"):
+            self._strings[key] = self._strings[key].format(shortcut=shortcut)
+        self._clipboard_directory: TemporaryDirectory | None = None
         self._supported_suffixes = set(BASE_SUPPORTED_SUFFIXES)
         if office_support_enabled:
             self._supported_suffixes.update(OFFICE_SUPPORTED_SUFFIXES)
@@ -157,7 +169,34 @@ class FileDropArea(QFrame):
     def selected_format(self) -> str | None:
         return self._items[0].detected_format if self._items else None
 
-    def add_files(self, paths: list[str]) -> None:
+    def add_clipboard_image(self, image: QImage) -> None:
+        if image.isNull():
+            self.show_input_message(self._strings["clipboard_no_image"])
+            return
+        if self.selected_format not in {None, "png"}:
+            self.show_input_message(self._strings["mixed_file_types_not_allowed"])
+            return
+        try:
+            if self._clipboard_directory is None:
+                self._clipboard_directory = TemporaryDirectory(
+                    prefix="offline-file-converter-clipboard-"
+                )
+            timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+            path = Path(self._clipboard_directory.name) / f"Screenshot-{timestamp}.png"
+            if not image.save(str(path), "PNG"):
+                path.unlink(missing_ok=True)
+                raise OSError("PNG save failed")
+            self.add_files([str(path)], from_clipboard=True)
+        except OSError:
+            self.show_input_message(self._strings["clipboard_save_failed"])
+
+    def cleanup_clipboard(self) -> None:
+        self._preview_pool.waitForDone()
+        if self._clipboard_directory is not None:
+            self._clipboard_directory.cleanup()
+            self._clipboard_directory = None
+
+    def add_files(self, paths: list[str], *, from_clipboard: bool = False) -> None:
         last_card = None
         rejected_mixed_type = False
         selected_format = (
@@ -186,6 +225,7 @@ class FileDropArea(QFrame):
                 path=path,
                 order=len(self._items) + 1,
                 detected_format=detected_format,
+                from_clipboard=from_clipboard,
             )
             card = FileCard(item, self._strings, self._preview_pool)
             card.remove_requested.connect(self.remove_file)
@@ -195,7 +235,7 @@ class FileDropArea(QFrame):
             last_card = card
 
         if rejected_mixed_type:
-            self._show_input_message(
+            self.show_input_message(
                 self._strings["mixed_file_types_not_allowed"]
             )
 
@@ -345,6 +385,8 @@ class FileDropArea(QFrame):
         self.style().polish(self)
 
     def _finish_adding(self, last_card: FileCard) -> None:
+        if last_card not in self._cards:
+            return
         self._reflow_cards()
         self._scroll.ensureWidgetVisible(last_card, 12, 12)
 
@@ -467,7 +509,7 @@ class FileDropArea(QFrame):
         self._current_columns = 0
         self._hide_drop_indicator()
 
-    def _show_input_message(self, message: str) -> None:
+    def show_input_message(self, message: str) -> None:
         self._input_message_timer.stop()
         self._hint.setText(message)
         self._input_message_timer.start()

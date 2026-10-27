@@ -50,6 +50,11 @@ if ($LASTEXITCODE -ne 0) {
     throw "Windows icon generation failed."
 }
 
+& python (Join-Path $RootDirectory "packaging/prepare_browser.py")
+if ($LASTEXITCODE -ne 0) {
+    throw "Offline HTML renderer preparation failed."
+}
+
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 Remove-Item -LiteralPath $GeneratedDistribution -Recurse -Force -ErrorAction SilentlyContinue
 
@@ -83,6 +88,9 @@ $ExecutablePath = Join-Path $GeneratedDistribution $ExecutableName
 if (-not (Test-Path -LiteralPath $ExecutablePath -PathType Leaf)) {
     throw "Nuitka did not create $ExecutablePath."
 }
+
+Copy-Item -LiteralPath (Join-Path $RootDirectory "vendor/html-renderer") `
+    -Destination (Join-Path $GeneratedDistribution "html-renderer") -Recurse -Force
 
 if ($Edition -eq "full") {
     & (Join-Path $PSScriptRoot "prepare_libreoffice.ps1") `

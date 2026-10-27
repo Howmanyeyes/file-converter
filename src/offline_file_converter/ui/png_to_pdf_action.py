@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from offline_file_converter.conversion.png_to_pdf import convert_png_files_to_pdf
 from offline_file_converter.models.selected_file import SelectedFile
+from offline_file_converter.ui.output_directory import select_output_directory
 
 
 def _load_icon(name: str) -> QIcon:
@@ -70,6 +71,7 @@ class PngToPdfAction(QFrame):
         super().__init__()
         self._strings = strings
         self._png_paths: tuple[Path, ...] = ()
+        self._selected_files: tuple[SelectedFile, ...] = ()
         self._output_directory: Path | None = None
         self._running = False
         self._worker: PngToPdfWorker | None = None
@@ -133,6 +135,7 @@ class PngToPdfAction(QFrame):
 
     @Slot(object)
     def set_files(self, selected_files: tuple[SelectedFile, ...]) -> None:
+        self._selected_files = selected_files
         self._png_paths = tuple(
             item.path for item in selected_files if item.detected_format == "png"
         )
@@ -150,6 +153,12 @@ class PngToPdfAction(QFrame):
         if self._running or not self._png_paths:
             return
 
+        accepted, output_directory = select_output_directory(
+            self, self._strings, self._output_directory, self._selected_files
+        )
+        if not accepted:
+            return
+
         self._running = True
         self._set_status(None)
         self._run_button.setEnabled(False)
@@ -157,7 +166,7 @@ class PngToPdfAction(QFrame):
 
         self._worker = PngToPdfWorker(
             self._png_paths,
-            self._output_directory,
+            output_directory,
         )
         self._worker.signals.progress.connect(self._update_progress)
         self._worker.signals.succeeded.connect(self._conversion_succeeded)

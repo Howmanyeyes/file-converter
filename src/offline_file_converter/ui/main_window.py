@@ -1,7 +1,8 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QThreadPool
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QFileDialog,
+    QApplication,
     QGridLayout,
     QLabel,
     QMainWindow,
@@ -13,6 +14,7 @@ from offline_file_converter.edition import OFFICE_SUPPORT_ENABLED
 from offline_file_converter.i18n import load_strings
 from offline_file_converter.settings import AppSettings
 from offline_file_converter.ui.file_drop_area import FileDropArea
+from offline_file_converter.ui.html_to_pdf_action import HtmlToPdfAction
 from offline_file_converter.ui.jpeg_actions import (
     JpegCompressAction,
     JpegMergeAction,
@@ -61,6 +63,14 @@ class MainWindow(QMainWindow):
             OFFICE_SUPPORT_ENABLED,
         )
         self._drop_area.select_files_requested.connect(self._select_files)
+        QApplication.instance().aboutToQuit.connect(self._cleanup_clipboard)
+
+        self._html_to_pdf_action = HtmlToPdfAction(self._strings)
+        self._html_to_pdf_action.set_output_directory(self._settings.output_directory)
+        self._drop_area.files_changed.connect(self._html_to_pdf_action.set_files)
+        self._settings.output_directory_changed.connect(
+            self._html_to_pdf_action.set_output_directory
+        )
 
         self._pdf_to_png_action = PdfToPngAction(self._strings)
         self._pdf_to_png_action.set_dpi(self._settings.pdf_dpi)
@@ -240,6 +250,10 @@ class MainWindow(QMainWindow):
         actions_layout.addWidget(self._png_to_jpeg_action, 0, 1)
         actions_layout.addWidget(self._jpeg_to_png_action, 0, 0)
         actions_layout.addWidget(self._jpeg_to_pdf_action, 0, 1)
+        actions_layout.addWidget(
+            self._html_to_pdf_action, 0, 0, 1, 2,
+            alignment=Qt.AlignmentFlag.AlignHCenter,
+        )
         actions_layout.addWidget(self._pdf_split_action, 1, 0)
         actions_layout.addWidget(self._pdf_merge_action, 1, 1)
         actions_layout.addWidget(self._png_compress_action, 1, 0)
@@ -295,6 +309,29 @@ class MainWindow(QMainWindow):
         settings_action.triggered.connect(self._settings_window.show_window)
         application_menu.addAction(settings_action)
 
+        edit_menu = self.menuBar().addMenu(self._strings["edit_menu"])
+        self._paste_action = QAction(self._strings["paste_action"], self)
+        self._paste_action.setShortcuts(QKeySequence.StandardKey.Paste)
+        self._paste_action.triggered.connect(self._paste_from_clipboard)
+        edit_menu.addAction(self._paste_action)
+
+    def _paste_from_clipboard(self) -> None:
+        clipboard = QApplication.clipboard()
+        mime_data = clipboard.mimeData()
+        if mime_data is not None:
+            paths = [url.toLocalFile() for url in mime_data.urls() if url.isLocalFile()]
+            if paths:
+                self._drop_area.add_files(paths)
+                return
+            if mime_data.hasImage():
+                self._drop_area.add_clipboard_image(clipboard.image())
+                return
+        self._drop_area.show_input_message(self._strings["clipboard_no_image"])
+
+    def _cleanup_clipboard(self) -> None:
+        QThreadPool.globalInstance().waitForDone()
+        self._drop_area.cleanup_clipboard()
+
     def _select_files(self) -> None:
         selected_format = self._drop_area.selected_format
         if selected_format == "pdf":
@@ -303,6 +340,8 @@ class MainWindow(QMainWindow):
             file_filter = self._strings["png_file_filter"]
         elif selected_format == "jpeg":
             file_filter = self._strings["jpeg_file_filter"]
+        elif selected_format == "html":
+            file_filter = self._strings["html_file_filter"]
         elif selected_format == "word":
             file_filter = self._strings["word_file_filter"]
         elif selected_format == "powerpoint":

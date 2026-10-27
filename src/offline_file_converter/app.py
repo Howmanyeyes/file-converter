@@ -3,6 +3,7 @@ from importlib.resources import files
 
 from PySide6.QtWidgets import QApplication
 
+from offline_file_converter import __version__
 from offline_file_converter.ui.main_window import MainWindow
 
 
@@ -18,6 +19,7 @@ def create_application(argv: Sequence[str] | None = None) -> QApplication:
 
     app = QApplication(list(argv or []))
     app.setApplicationName("Offline File Converter")
+    app.setApplicationVersion(__version__)
     app.setOrganizationName("Offline File Converter")
     app.setStyleSheet(_load_stylesheet())
     return app

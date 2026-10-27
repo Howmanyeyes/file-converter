@@ -1,0 +1,95 @@
+name: Release all installers
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate release version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          test "$RELEASE_TAG" = "v$(cat packaging/version.txt)"
+
+  windows:
+    needs: version
+    uses: ./.github/workflows/build-windows.yml
+
+  macos:
+    needs: version
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [full, lite]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          architecture: arm64
+          cache: pip
+      - name: Prepare environment
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt
+          .venv/bin/python packaging/prepare_browser.py
+      - name: Test conversions and clipboard
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONPATH: src
+          OFFLINE_FILE_CONVERTER_EDITION: ${{ matrix.edition }}
+        run: .venv/bin/python -m unittest discover -s tests -v
+      - name: Build DMG
+        env:
+          OFC_EDITION: ${{ matrix.edition }}
+        run: ./packaging/macos/_build_installer.sh "$OFC_EDITION"
+      - name: Test packaged application
+        env:
+          OFC_EDITION: ${{ matrix.edition }}
+        run: |
+          name="Offline File Converter"
+          if [ "$OFC_EDITION" = "lite" ]; then name="$name Lite"; fi
+          "build/macos-$OFC_EDITION/$name.app/Contents/MacOS/$name" --smoke-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.edition }}
+          path: dist/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installers
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: macos-*
+          path: dist
+          merge-multiple: true
+      - name: Check all six installers and create checksums
+        run: python packaging/release_checksums.py dist
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: gh release create "$RELEASE_TAG" dist/* --verify-tag --title "Offline File Converter $RELEASE_TAG" --notes-file RELEASE_NOTES.md

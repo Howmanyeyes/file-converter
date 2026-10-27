@@ -20,6 +20,7 @@ from offline_file_converter.conversion.png_compress import (
 from offline_file_converter.conversion.png_merge import merge_png_files
 from offline_file_converter.models.selected_file import SelectedFile
 from offline_file_converter.ui.pdf_tools import PdfToolAction
+from offline_file_converter.ui.output_directory import select_output_directory
 
 
 class PngToolAction(PdfToolAction):
@@ -37,12 +38,14 @@ class PngToolAction(PdfToolAction):
             failure_text_key,
         )
         self._png_paths: tuple[Path, ...] = ()
+        self._selected_files: tuple[SelectedFile, ...] = ()
         self.setObjectName("pngToolAction")
         self._button_shell.setObjectName("pngToolButton")
         self._run_button.setObjectName("pngToolRunButton")
 
     @Slot(object)
     def set_files(self, selected_files: tuple[SelectedFile, ...]) -> None:
+        self._selected_files = selected_files
         self._png_paths = tuple(
             item.path for item in selected_files if item.detected_format == "png"
         )
@@ -69,7 +72,11 @@ class PngMergeAction(PngToolAction):
             return
 
         paths = self._png_paths
-        output_directory = self._output_directory
+        accepted, output_directory = select_output_directory(
+            self, self._strings, self._output_directory, self._selected_files
+        )
+        if not accepted:
+            return
         self._start_operation(
             lambda progress: merge_png_files(
                 paths,
@@ -107,7 +114,12 @@ class PngCompressAction(PngToolAction):
 
         source_path = dialog.selected_path
         self._lossless_operation = dialog.lossless
-        output_directory = self._output_directory
+        accepted, output_directory = select_output_directory(
+            self, self._strings, self._output_directory,
+            tuple(item for item in self._selected_files if item.path == source_path),
+        )
+        if not accepted:
+            return
         if self._lossless_operation:
             self._start_operation(
                 lambda progress: compress_png_losslessly(

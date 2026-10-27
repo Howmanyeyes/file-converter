@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 from typing import Literal, TypeAlias
 from zipfile import BadZipFile, ZipFile
 
@@ -7,6 +8,7 @@ FileFormat: TypeAlias = Literal[
     "pdf",
     "png",
     "jpeg",
+    "html",
     "word",
     "powerpoint",
 ]
@@ -30,6 +32,22 @@ def detect_file_format(path: Path) -> FileFormat | None:
         return "jpeg"
     if PDF_SIGNATURE in header:
         return "pdf"
+    if path.suffix.lower() in {".html", ".htm"}:
+        try:
+            with path.open("rb") as source:
+                prefix = source.read(65536)
+            encoding = "utf-8-sig"
+            if prefix.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):
+                encoding = "utf-32"
+            elif prefix.startswith((b"\xff\xfe", b"\xfe\xff")):
+                encoding = "utf-16"
+            text = prefix.decode(encoding, errors="replace")
+        except OSError:
+            return None
+        text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+        if "\x00" not in text and re.search(r"<(?:!doctype\s+html\b|[a-z][\w:-]*\b)", text, re.IGNORECASE):
+            return "html"
+        return None
     office_format = _detect_office_format(path, header)
     if office_format is not None:
         return office_format
