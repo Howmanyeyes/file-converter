@@ -31,6 +31,7 @@ fi
 
 STAGING_DIRECTORY="${ROOT_DIR}/build/installer-${EDITION}"
 READ_WRITE_IMAGE="${ROOT_DIR}/build/installer-${EDITION}-rw.dmg"
+ATTACH_INFO_PATH="${ROOT_DIR}/build/installer-${EDITION}-attach.plist"
 MOUNT_DIRECTORY="/Volumes/${VOLUME_NAME}"
 ATTACHED_DEVICE=""
 
@@ -39,6 +40,7 @@ cleanup() {
         hdiutil detach "${ATTACHED_DEVICE}" -force >/dev/null 2>&1 || true
     fi
     rm -f "${READ_WRITE_IMAGE}"
+    rm -f "${ATTACH_INFO_PATH}"
 }
 
 trap cleanup EXIT
@@ -74,8 +76,21 @@ hdiutil attach \
     -readwrite \
     -noverify \
     -noautoopen \
-    "${READ_WRITE_IMAGE}"
+    -plist \
+    "${READ_WRITE_IMAGE}" > "${ATTACH_INFO_PATH}"
 ATTACHED_DEVICE="${MOUNT_DIRECTORY}"
+ATTACHED_DEVICE_PATH="$(
+    "${PYTHON}" -c '
+import plistlib
+from pathlib import Path
+import re
+import sys
+info = plistlib.loads(Path(sys.argv[1]).read_bytes())
+print(next(entity["dev-entry"] for entity in info["system-entities"]
+           if re.fullmatch(r"/dev/disk\d+", entity.get("dev-entry", ""))))
+' "${ATTACH_INFO_PATH}"
+)"
+ATTACHED_DEVICE="${ATTACHED_DEVICE_PATH}"
 if [[ ! -d "${MOUNT_DIRECTORY}" ]]; then
     print -u2 "Finder не видит подключённый том: ${MOUNT_DIRECTORY}"
     exit 1
@@ -85,7 +100,11 @@ osascript "${LAYOUT_SCRIPT}" "${VOLUME_NAME}" "${APP_NAME}"
 sync
 
 if ! hdiutil detach "${ATTACHED_DEVICE}"; then
-    hdiutil detach "${ATTACHED_DEVICE}" -force
+    # A failed eject can already have unmounted the volume. Its /Volumes path
+    # disappears, while the whole-disk device remains valid for forced detach.
+    if [[ -e "${ATTACHED_DEVICE}" ]]; then
+        hdiutil detach "${ATTACHED_DEVICE}" -force
+    fi
 fi
 ATTACHED_DEVICE=""
 
