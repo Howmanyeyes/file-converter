@@ -699,14 +699,16 @@ QPushButton#pdfToolCancelButton:hover {
 
 QFrame#jpegConversionAction,
 QFrame#officeConversionAction,
-QFrame#htmlConversionAction {
+QFrame#htmlConversionAction,
+QFrame#markdownConversionAction {
     background-color: transparent;
     border: none;
 }
 
 QFrame#jpegConversionButton,
 QFrame#officeConversionButton,
-QFrame#htmlConversionButton {
+QFrame#htmlConversionButton,
+QFrame#markdownConversionButton {
     background-color: #c42b1c;
     border: 1px solid #dd493b;
     border-radius: 8px;
@@ -714,7 +716,8 @@ QFrame#htmlConversionButton {
 
 QPushButton#jpegConversionRunButton,
 QPushButton#officeConversionRunButton,
-QPushButton#htmlConversionRunButton {
+QPushButton#htmlConversionRunButton,
+QPushButton#markdownConversionRunButton {
     background-color: transparent;
     border: none;
     border-radius: 7px;
@@ -726,12 +729,14 @@ QPushButton#htmlConversionRunButton {
 
 QPushButton#jpegConversionRunButton:hover,
 QPushButton#officeConversionRunButton:hover,
-QPushButton#htmlConversionRunButton:hover {
+QPushButton#htmlConversionRunButton:hover,
+QPushButton#markdownConversionRunButton:hover {
     background-color: #d63a2d;
 }
 
 QPushButton#jpegConversionRunButton:pressed,
 QPushButton#officeConversionRunButton:pressed,
-QPushButton#htmlConversionRunButton:pressed {
+QPushButton#htmlConversionRunButton:pressed,
+QPushButton#markdownConversionRunButton:pressed {
     background-color: #a9261a;
 }

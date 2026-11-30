@@ -3,12 +3,15 @@ import re
 from typing import Literal, TypeAlias
 from zipfile import BadZipFile, ZipFile
 
+from offline_file_converter.models.markdown_document import MARKDOWN_SUFFIXES, is_markdown_file
+
 
 FileFormat: TypeAlias = Literal[
     "pdf",
     "png",
     "jpeg",
     "html",
+    "markdown",
     "word",
     "powerpoint",
 ]
@@ -30,6 +33,8 @@ def detect_file_format(path: Path) -> FileFormat | None:
         return "png"
     if header.startswith(JPEG_SIGNATURE):
         return "jpeg"
+    if path.suffix.lower() in MARKDOWN_SUFFIXES and not header.lstrip().startswith(PDF_SIGNATURE):
+        return "markdown" if is_markdown_file(path) else None
     if PDF_SIGNATURE in header:
         return "pdf"
     if path.suffix.lower() in {".html", ".htm"}:

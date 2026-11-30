@@ -164,3 +164,26 @@ class ClipboardTests(unittest.TestCase):
         self.window._html_to_pdf_action._activate()
         self.wait_for_action(self.window._html_to_pdf_action)
         self.assertTrue((self.root / 'document.pdf').exists())
+
+    def test_markdown_preview_pdf_action_and_file_picker(self):
+        source = self.root / 'document.md'
+        source.write_text('# Markdown PDF\n\n![Screenshot](screen.png)', encoding='utf-8')
+        self.image().save(str(self.root / 'screen.png'))
+        self.window._drop_area.add_files([str(source)])
+        self.assertEqual(self.window._drop_area.selected_format, 'markdown')
+        self.assertTrue(self.window._markdown_to_pdf_action.isVisible())
+        self.assertFalse(self.window._html_to_pdf_action.isVisible())
+        self.window._drop_area._preview_pool.waitForDone()
+        self.app.processEvents()
+        self.assertFalse(self.window._drop_area._cards[0]._source_image.isNull())
+        with patch('offline_file_converter.ui.main_window.QFileDialog.getOpenFileNames', return_value=([], '')) as chooser:
+            self.window._select_files()
+        self.assertIn('*.md', chooser.call_args.args[3])
+        destination = self.root / 'output'
+        destination.mkdir()
+        self.window._settings.set_output_directory(destination)
+        self.window._markdown_to_pdf_action._activate()
+        self.wait_for_action(self.window._markdown_to_pdf_action)
+        reader = PdfReader(destination / 'document.pdf')
+        self.assertIn('Markdown PDF', reader.pages[0].extract_text())
+        self.assertEqual(len(reader.pages[0].images), 1)

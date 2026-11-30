@@ -7,6 +7,15 @@ from tempfile import TemporaryDirectory
 import time
 
 
+def _wait_for_action(action, app) -> None:
+    deadline = time.monotonic() + 30
+    while action._running and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+    if action._running:
+        raise RuntimeError("PDF conversion timed out")
+
+
 def main() -> int:
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     from PySide6.QtCore import QThreadPool
@@ -34,6 +43,24 @@ def main() -> int:
                 raise RuntimeError("Browser render did not include JavaScript content")
             image = QImage(160, 100, QImage.Format.Format_RGB32)
             image.fill(QColor("#168bd2"))
+            image.save(str(root / "screen.png"))
+            markdown = root / "markdown.md"
+            markdown.write_text(
+                '# Markdown PDF\n\n![Screenshot](screen.png)\n\n'
+                '| Feature | Result |\n| --- | --- |\n| Markdown | Ready |\n',
+                encoding="utf-8",
+            )
+            window._drop_area.add_files([str(markdown)])
+            markdown_action = window._markdown_to_pdf_action
+            markdown_action.set_output_directory(root)
+            markdown_action._activate()
+            _wait_for_action(markdown_action, app)
+            markdown_pdf = PdfReader(root / "markdown.pdf")
+            if "Markdown PDF" not in markdown_pdf.pages[0].extract_text() or not markdown_pdf.pages[0].images:
+                raise RuntimeError("Markdown render did not preserve text and screenshot")
+            window._drop_area._preview_pool.waitForDone()
+            for item in window._drop_area.ordered_files:
+                window._drop_area.remove_file(item.id)
             for _ in range(2):
                 app.clipboard().setImage(image)
                 window._paste_action.trigger()
@@ -42,18 +69,13 @@ def main() -> int:
             action = window._png_to_pdf_action
             action.set_output_directory(root)
             action._start_conversion()
-            deadline = time.monotonic() + 30
-            while action._running and time.monotonic() < deadline:
-                app.processEvents()
-                time.sleep(0.01)
-            if action._running:
-                raise RuntimeError("Clipboard PDF conversion timed out")
+            _wait_for_action(action, app)
             outputs = list(root.glob("Screenshot-*.pdf"))
             if len(outputs) != 1 or len(PdfReader(outputs[0]).pages) != 2:
                 raise RuntimeError("Clipboard PDF did not contain two pages")
             QThreadPool.globalInstance().waitForDone()
             window._cleanup_clipboard()
-        print(json.dumps({"version": __version__, "html": "ok", "clipboard": "ok"}))
+        print(json.dumps({"version": __version__, "html": "ok", "markdown": "ok", "clipboard": "ok"}))
         return 0
     finally:
         window._cleanup_clipboard()

@@ -22,7 +22,13 @@ def find_html_renderer() -> Path:
     )
 
 
-def render_html_to_pdf(source: Path, output: Path) -> None:
+def render_html_to_pdf(
+    source: Path,
+    output: Path,
+    *,
+    html_content: str | None = None,
+    require_images: bool = False,
+) -> None:
     runtime = find_html_renderer()
     manifest = json.loads((runtime / "runtime.json").read_text())
     configuration = {
@@ -30,6 +36,8 @@ def render_html_to_pdf(source: Path, output: Path) -> None:
         "browser": str(runtime / manifest["browser"]),
         "source": str(source.resolve(strict=True)),
         "output": str(output.absolute()),
+        "requireImages": require_images,
+        "htmlContent": html_content,
     }
     script = Path(__file__).parent / "resources/render_html.cjs"
     options = {"start_new_session": True} if sys.platform != "win32" else {

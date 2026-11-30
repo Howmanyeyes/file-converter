@@ -4,6 +4,7 @@ const { pathToFileURL } = require('node:url');
 
 async function main() {
   const config = JSON.parse(fs.readFileSync(0, 'utf8'));
+  const sourceURL = pathToFileURL(config.source).href;
   const { chromium } = require(config.driver);
   const browser = await chromium.launch({
     executablePath: config.browser,
@@ -23,6 +24,12 @@ async function main() {
       viewport: { width: 1280, height: 900 }, colorScheme: 'light',
     });
     await context.route('**/*', route => {
+      // Keep the original document URL so relative assets and fragment links
+      // behave exactly as they do next to the Markdown source file.
+      if (config.htmlContent != null && route.request().isNavigationRequest()
+          && route.request().url() === sourceURL) {
+        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: config.htmlContent });
+      }
       const url = new URL(route.request().url());
       if (['file:', 'data:', 'blob:', 'about:'].includes(url.protocol)
           && (url.protocol !== 'file:' || !url.hostname || url.hostname === 'localhost')) {
@@ -35,7 +42,7 @@ async function main() {
     page.setDefaultTimeout(30000);
     // The PDF should use the page's visible styling, including background colors.
     await page.emulateMedia({ media: 'screen' });
-    await page.goto(pathToFileURL(config.source).href, { waitUntil: 'load', timeout: 30000 });
+    await page.goto(sourceURL, { waitUntil: 'load', timeout: 30000 });
     // Let local scripts finish initial rendering before collecting lazy images.
     await page.waitForTimeout(1000);
     await page.evaluate(async () => {
@@ -47,6 +54,15 @@ async function main() {
         ...Array.from(document.images, image => image.decode().catch(() => {})),
       ]);
     });
+    if (config.requireImages) {
+      const missing = await page.evaluate(() => Array.from(document.images)
+        .filter(image => !image.naturalWidth)
+        .map(image => image.getAttribute('src')));
+      if (missing.length) {
+        throw new Error('Не удалось загрузить изображения. Проверьте пути к файлам; '
+          + 'изображения из интернета нужно сохранить локально:\n' + missing.slice(0, 10).join('\n'));
+      }
+    }
     await page.pdf({
       path: config.output, format: 'A4', printBackground: true,
       preferCSSPageSize: true, displayHeaderFooter: false,

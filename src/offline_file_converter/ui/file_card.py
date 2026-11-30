@@ -48,6 +48,7 @@ from PySide6.QtWidgets import (
 
 from offline_file_converter.models.selected_file import SelectedFile
 from offline_file_converter.conversion.html_to_pdf import convert_html_files_to_pdf
+from offline_file_converter.conversion.markdown_to_pdf import convert_markdown_files_to_pdf
 from offline_file_converter.office_runtime import (
     convert_office_document_to_pdf,
 )
@@ -99,9 +100,14 @@ class PreviewWorker(QRunnable):
                 image = self._render_pdf_preview()
             elif self.detected_format in {"word", "powerpoint"}:
                 image = self._render_office_preview()
-            elif self.detected_format == "html":
-                with TemporaryDirectory(prefix="offline-file-converter-html-preview-") as directory:
-                    outputs = convert_html_files_to_pdf(
+            elif self.detected_format in {"html", "markdown"}:
+                converter = (
+                    convert_markdown_files_to_pdf
+                    if self.detected_format == "markdown"
+                    else convert_html_files_to_pdf
+                )
+                with TemporaryDirectory(prefix="offline-file-converter-document-preview-") as directory:
+                    outputs = converter(
                         (self.path,), Path(directory), lambda *_: None
                     )
                     image = self._render_pdf_preview(outputs[0])

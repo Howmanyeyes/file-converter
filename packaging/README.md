@@ -11,6 +11,14 @@
 Используются экранные стили и фоновые цвета, страницы PDF — A4 либо размер,
 заданный в CSS `@page`.
 
+Markdown (`.md`, `.markdown`) разбирается `markdown-it-py` с GitHub-подобной
+разметкой и сносками, затем печатается тем же Chromium. HTML подставляется под
+URL исходного Markdown-файла: картинки с относительными путями, в том числе
+в соседних папках, и внутренние ссылки сохраняют правильные адреса.
+Поддерживаются также HTML-изображения и `![[путь/изображение.png]]`.
+Markdown требует успешной загрузки всех изображений; отсутствующие и сетевые
+ресурсы приводят к понятной ошибке, без частичного PDF.
+
 ```bash
 QT_QPA_PLATFORM=offscreen PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v
 .venv/bin/python main.py --smoke-test
@@ -19,7 +27,7 @@ QT_QPA_PLATFORM=offscreen PYTHONPATH=src .venv/bin/python -m unittest discover -
 ```
 
 `--smoke-test` доступен и в собранном приложении: он проверяет встроенный браузер,
-JavaScript и создание двухстраничного PDF из буфера обмена, затем завершает
+JavaScript, Markdown со скриншотом и создание двухстраничного PDF из буфера обмена, затем завершает
 процесс с кодом 0 при успехе. Используется отдельный offscreen-буфер Qt.
 
 Windows-сборки запускаются workflow `Build Windows installers`. На Windows

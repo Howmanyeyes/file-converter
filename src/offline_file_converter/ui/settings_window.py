@@ -322,6 +322,11 @@ class SettingsWindow(QDialog):
             self._strings["settings_html_section_description"],
         )
         content_layout.addWidget(html_section)
+        markdown_section, _markdown_layout = self._create_section(
+            self._strings["settings_markdown_section"],
+            self._strings["settings_markdown_section_description"],
+        )
+        content_layout.addWidget(markdown_section)
         if self._office_support_enabled:
             word_section, _word_layout = self._create_section(
                 self._strings["settings_word_section"],

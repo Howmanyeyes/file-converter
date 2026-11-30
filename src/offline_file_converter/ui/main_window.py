@@ -15,6 +15,7 @@ from offline_file_converter.i18n import load_strings
 from offline_file_converter.settings import AppSettings
 from offline_file_converter.ui.file_drop_area import FileDropArea
 from offline_file_converter.ui.html_to_pdf_action import HtmlToPdfAction
+from offline_file_converter.ui.markdown_to_pdf_action import MarkdownToPdfAction
 from offline_file_converter.ui.jpeg_actions import (
     JpegCompressAction,
     JpegMergeAction,
@@ -70,6 +71,13 @@ class MainWindow(QMainWindow):
         self._drop_area.files_changed.connect(self._html_to_pdf_action.set_files)
         self._settings.output_directory_changed.connect(
             self._html_to_pdf_action.set_output_directory
+        )
+
+        self._markdown_to_pdf_action = MarkdownToPdfAction(self._strings)
+        self._markdown_to_pdf_action.set_output_directory(self._settings.output_directory)
+        self._drop_area.files_changed.connect(self._markdown_to_pdf_action.set_files)
+        self._settings.output_directory_changed.connect(
+            self._markdown_to_pdf_action.set_output_directory
         )
 
         self._pdf_to_png_action = PdfToPngAction(self._strings)
@@ -254,6 +262,10 @@ class MainWindow(QMainWindow):
             self._html_to_pdf_action, 0, 0, 1, 2,
             alignment=Qt.AlignmentFlag.AlignHCenter,
         )
+        actions_layout.addWidget(
+            self._markdown_to_pdf_action, 0, 0, 1, 2,
+            alignment=Qt.AlignmentFlag.AlignHCenter,
+        )
         actions_layout.addWidget(self._pdf_split_action, 1, 0)
         actions_layout.addWidget(self._pdf_merge_action, 1, 1)
         actions_layout.addWidget(self._png_compress_action, 1, 0)
@@ -342,6 +354,8 @@ class MainWindow(QMainWindow):
             file_filter = self._strings["jpeg_file_filter"]
         elif selected_format == "html":
             file_filter = self._strings["html_file_filter"]
+        elif selected_format == "markdown":
+            file_filter = self._strings["markdown_file_filter"]
         elif selected_format == "word":
             file_filter = self._strings["word_file_filter"]
         elif selected_format == "powerpoint":

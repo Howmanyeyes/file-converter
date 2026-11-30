@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from offline_file_converter.models.selected_file import SelectedFile
+from offline_file_converter.models.markdown_document import MARKDOWN_SUFFIXES
 from offline_file_converter.models.file_format import detect_file_format
 from offline_file_converter.ui.file_card import CARD_MIME_TYPE, FileCard
 
@@ -44,6 +45,7 @@ BASE_SUPPORTED_SUFFIXES = {
     ".jpeg",
     ".html",
     ".htm",
+    *MARKDOWN_SUFFIXES,
 }
 OFFICE_SUPPORTED_SUFFIXES = {
     ".doc",
