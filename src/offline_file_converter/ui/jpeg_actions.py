@@ -208,6 +208,7 @@ class JpegCompressAction(JpegAction):
             tooltip = f"{tooltip}\n{outputs[0]}"
             self._finish_operation()
             self._set_status("success", tooltip)
+            self._result_button.set_outputs(outputs)
             return
         super()._operation_succeeded(outputs)
 

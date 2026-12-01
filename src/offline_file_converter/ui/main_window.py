@@ -291,6 +291,9 @@ class MainWindow(QMainWindow):
             2,
             alignment=Qt.AlignmentFlag.AlignHCenter,
         )
+        for index in range(actions_layout.count()):
+            item = actions_layout.itemAt(index)
+            item.setAlignment(item.alignment() | Qt.AlignmentFlag.AlignTop)
 
         privacy = QLabel(self._strings["privacy"])
         privacy.setObjectName("privacyText")

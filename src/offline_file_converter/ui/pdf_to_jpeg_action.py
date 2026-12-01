@@ -17,6 +17,7 @@ from PySide6.QtGui import QAction, QActionGroup, QIcon
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
+    QLayout,
     QLabel,
     QMenu,
     QProgressBar,
@@ -27,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from offline_file_converter.conversion.pdf_to_jpeg import convert_pdf_files_to_jpeg
 from offline_file_converter.models.selected_file import SelectedFile
+from offline_file_converter.ui.conversion_result import ConversionResultButton
 
 
 def _load_icon(name: str) -> QIcon:
@@ -201,8 +203,12 @@ class PdfToJpegAction(QFrame):
         self._status_badge.hide()
 
         layout = QVBoxLayout(self)
+        layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        self._result_button = ConversionResultButton(self._strings, self)
         layout.addWidget(self._button_shell)
+        layout.addWidget(self._result_button)
 
         self.hide()
 
@@ -320,6 +326,7 @@ class PdfToJpegAction(QFrame):
             tooltip = f"{tooltip}\n" + "\n".join(folders)
         self._finish_conversion()
         self._set_status("success", tooltip)
+        self._result_button.set_outputs(outputs)
 
     @Slot(str)
     def _conversion_failed(self, details: str) -> None:
@@ -336,6 +343,8 @@ class PdfToJpegAction(QFrame):
 
     def _set_status(self, status: str | None, tooltip: str = "") -> None:
         self._status_animation.stop()
+        if status != "success":
+            self._result_button.clear_outputs()
         if status is None:
             self._status_badge.hide()
             self._status_badge.setToolTip("")

@@ -255,21 +255,24 @@ QPushButton#pdfToJpegOptionsButton:pressed {
     background-color: #a9261a;
 }
 
-QMenu#jpegOptionsMenu {
+QMenu#jpegOptionsMenu,
+QMenu#conversionResultsMenu {
     background-color: #252526;
     border: 1px solid #55555b;
     border-radius: 6px;
     padding: 5px;
 }
 
-QMenu#jpegOptionsMenu::item {
+QMenu#jpegOptionsMenu::item,
+QMenu#conversionResultsMenu::item {
     background-color: transparent;
     border-radius: 4px;
     color: #d4d4d4;
     padding: 7px 30px 7px 10px;
 }
 
-QMenu#jpegOptionsMenu::item:selected {
+QMenu#jpegOptionsMenu::item:selected,
+QMenu#conversionResultsMenu::item:selected {
     background-color: #094771;
     color: #ffffff;
 }
@@ -279,10 +282,30 @@ QMenu#jpegOptionsMenu::item:disabled {
     font-weight: 600;
 }
 
-QMenu#jpegOptionsMenu::separator {
+QMenu#jpegOptionsMenu::separator,
+QMenu#conversionResultsMenu::separator {
     background-color: #3e3e42;
     height: 1px;
     margin: 5px 7px;
+}
+
+QPushButton#conversionResultButton {
+    background-color: transparent;
+    border: 1px solid #3e3e42;
+    border-radius: 6px;
+    color: #75beff;
+    font-size: 13px;
+    margin-bottom: 6px;
+    padding: 6px 12px;
+}
+
+QPushButton#conversionResultButton:hover {
+    background-color: #252526;
+    border-color: #75beff;
+}
+
+QPushButton#conversionResultButton:pressed {
+    background-color: #094771;
 }
 
 QDialog#settingsWindow {

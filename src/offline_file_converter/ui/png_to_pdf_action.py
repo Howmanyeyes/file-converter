@@ -16,6 +16,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
+    QLayout,
     QLabel,
     QProgressBar,
     QPushButton,
@@ -25,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from offline_file_converter.conversion.png_to_pdf import convert_png_files_to_pdf
 from offline_file_converter.models.selected_file import SelectedFile
+from offline_file_converter.ui.conversion_result import ConversionResultButton
 from offline_file_converter.ui.output_directory import select_output_directory
 
 
@@ -129,8 +131,12 @@ class PngToPdfAction(QFrame):
         self._status_badge.hide()
 
         layout = QVBoxLayout(self)
+        layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        self._result_button = ConversionResultButton(self._strings, self)
         layout.addWidget(self._button_shell)
+        layout.addWidget(self._result_button)
         self.hide()
 
     @Slot(object)
@@ -189,6 +195,7 @@ class PngToPdfAction(QFrame):
             tooltip = f"{tooltip}\n{outputs[0]}"
         self._finish_conversion()
         self._set_status("success", tooltip)
+        self._result_button.set_outputs(outputs)
 
     @Slot(str)
     def _conversion_failed(self, details: str) -> None:
@@ -204,6 +211,8 @@ class PngToPdfAction(QFrame):
 
     def _set_status(self, status: str | None, tooltip: str = "") -> None:
         self._status_animation.stop()
+        if status != "success":
+            self._result_button.clear_outputs()
         if status is None:
             self._status_badge.hide()
             self._status_badge.setToolTip("")

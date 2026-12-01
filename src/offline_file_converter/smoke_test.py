@@ -16,6 +16,32 @@ def _wait_for_action(action, app) -> None:
         raise RuntimeError("PDF conversion timed out")
 
 
+def _check_open_result(action, expected: Path) -> None:
+    from PySide6.QtCore import QObject, QUrl, Slot
+    from PySide6.QtGui import QDesktopServices
+
+    class OpenResultHandler(QObject):
+        def __init__(self):
+            super().__init__()
+            self.paths = []
+
+        @Slot(QUrl)
+        def opened(self, url):
+            self.paths.append(Path(url.toLocalFile()))
+
+    button = action._result_button
+    if button.isHidden():
+        raise RuntimeError("Open result button did not appear")
+    handler = OpenResultHandler()
+    QDesktopServices.setUrlHandler("file", handler, "opened")
+    try:
+        button.click()
+    finally:
+        QDesktopServices.unsetUrlHandler("file")
+    if handler.paths != [expected.resolve()]:
+        raise RuntimeError("Open result button did not open the converted file")
+
+
 def main() -> int:
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     from PySide6.QtCore import QThreadPool
@@ -58,6 +84,7 @@ def main() -> int:
             markdown_pdf = PdfReader(root / "markdown.pdf")
             if "Markdown PDF" not in markdown_pdf.pages[0].extract_text() or not markdown_pdf.pages[0].images:
                 raise RuntimeError("Markdown render did not preserve text and screenshot")
+            _check_open_result(markdown_action, root / "markdown.pdf")
             window._drop_area._preview_pool.waitForDone()
             for item in window._drop_area.ordered_files:
                 window._drop_area.remove_file(item.id)
@@ -73,9 +100,10 @@ def main() -> int:
             outputs = list(root.glob("Screenshot-*.pdf"))
             if len(outputs) != 1 or len(PdfReader(outputs[0]).pages) != 2:
                 raise RuntimeError("Clipboard PDF did not contain two pages")
+            _check_open_result(action, outputs[0])
             QThreadPool.globalInstance().waitForDone()
             window._cleanup_clipboard()
-        print(json.dumps({"version": __version__, "html": "ok", "markdown": "ok", "clipboard": "ok"}))
+        print(json.dumps({"version": __version__, "html": "ok", "markdown": "ok", "clipboard": "ok", "open_result": "ok"}))
         return 0
     finally:
         window._cleanup_clipboard()
